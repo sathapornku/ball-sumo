@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1d1b3a">
+<title>Ball Sumo</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1d1b3a; font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif; color: #fff; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .hidden { display: none !important; }
+  #status { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.5); padding: 6px 16px; border-radius: 20px; font-weight: 800; font-size: clamp(12px, 3.4vw, 17px); white-space: nowrap; max-width: 94vw; overflow: hidden; text-overflow: ellipsis; z-index: 5; pointer-events: none; }
+  #msg { position: fixed; top: 20%; left: 5%; width: 90%; text-align: center; font-weight: 900; font-size: clamp(22px, 7vw, 54px); color: #ffe650; white-space: pre-line; text-shadow: 0 3px 0 #000, 0 0 12px rgba(0,0,0,.7); pointer-events: none; z-index: 6; transition: opacity .25s; }
+  #dashBtn, #itemBtn { position: fixed; border: none; border-radius: 50%; color: #fff; font-weight: 900; z-index: 7; box-shadow: 0 5px 0 rgba(0,0,0,.35); text-shadow: 0 2px 0 rgba(0,0,0,.4); touch-action: none; }
+  #dashBtn { right: max(18px, env(safe-area-inset-right)); bottom: max(22px, env(safe-area-inset-bottom)); width: 104px; height: 104px; font-size: 24px; background: #ff4f3c; }
+  #dashBtn.cool { background: #777; }
+  #itemBtn { right: max(134px, calc(env(safe-area-inset-right) + 116px)); bottom: max(30px, env(safe-area-inset-bottom)); width: 88px; height: 88px; font-size: 14px; line-height: 1.15; background: #7a5cff; white-space: pre-line; }
+  #joyBase { position: fixed; width: 130px; height: 130px; margin: -65px 0 0 -65px; border-radius: 50%; background: rgba(255,255,255,.15); border: 3px solid rgba(255,255,255,.35); z-index: 4; pointer-events: none; }
+  #joyKnob { position: absolute; left: 40px; top: 40px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,.75); }
+  #watch { position: fixed; bottom: max(16px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.6); padding: 8px 10px 8px 16px; border-radius: 24px; font-weight: 800; font-size: 14px; z-index: 5; display: flex; gap: 10px; align-items: center; white-space: nowrap; }
+  #watch button { border: none; border-radius: 16px; background: #ffb428; color: #fff; font-weight: 900; padding: 7px 12px; font-size: 13px; }
+  #lobby { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(15,12,40,.55); z-index: 10; padding: 10px; overflow-y: auto; touch-action: pan-y; }
+  .card { width: min(560px, 100%); max-height: 100%; overflow-y: auto; background: rgba(32,29,70,.95); border-radius: 22px; padding: 14px 16px 16px; box-shadow: 0 10px 40px rgba(0,0,0,.5); touch-action: pan-y; }
+  h1 { margin: 0 0 8px; text-align: center; font-size: clamp(34px, 10vw, 52px); letter-spacing: 2px; background: linear-gradient(90deg,#ff5f28,#ffe128,#46c83c,#4fa0ff,#b45cff); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 0 rgba(0,0,0,.4)); }
+  h2 { margin: 12px 0 6px; font-size: 15px; color: #c9c3ff; letter-spacing: 1px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  #name { flex: 1; min-width: 0; font-size: 17px; padding: 10px 12px; border-radius: 12px; border: 2px solid #5a54a8; background: #15132e; color: #fff; font-weight: 700; user-select: text; -webkit-user-select: text; }
+  #play { font-size: 18px; font-weight: 900; padding: 10px 22px; border: none; border-radius: 12px; background: #3ccf5a; color: #fff; box-shadow: 0 4px 0 #22893a; }
+  #grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .ball { background: #2b2860; border-radius: 14px; padding: 6px 4px 8px; text-align: center; border: 3px solid transparent; cursor: pointer; }
+  .ball.sel { border-color: #ffe650; background: #3b3780; }
+  .ball canvas { position: static; width: 58px; height: 58px; display: block; margin: 0 auto; }
+  .ball b { display: block; font-size: 12px; margin-top: 2px; }
+  .ball span { display: block; font-size: 10.5px; color: #cfcaf5; line-height: 1.2; margin-top: 2px; }
+  .bots { justify-content: center; margin-top: 12px; font-weight: 800; font-size: 17px; }
+  .bots button { width: 44px; height: 40px; border: none; border-radius: 10px; font-size: 24px; font-weight: 900; color: #fff; }
+  #minus { background: #e05050; } #plus { background: #3cb45a; }
+  .teams { gap: 10px; }
+  .team { flex: 1; border: 3px solid transparent; border-radius: 12px; padding: 9px; font-size: 16px; font-weight: 900; color: #fff; opacity: .55; }
+  .team.red { background: #e03b3b; } .team.blue { background: #2f7fe8; }
+  .team.sel { opacity: 1; border-color: #ffe650; }
+  #botN { min-width: 30px; text-align: center; font-size: 22px; }
+  #plist { display: flex; flex-wrap: wrap; gap: 6px; min-height: 30px; }
+  .chip { background: #15132e; border-radius: 14px; padding: 5px 10px; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  #lobbyStatus { text-align: center; margin-top: 12px; font-weight: 900; font-size: 18px; color: #ffe650; }
+  .hint { text-align: center; font-size: 12px; color: #a9a3d8; margin-top: 8px; }
+  #closeLobby { display: block; margin: 12px auto 0; border: none; border-radius: 12px; background: #5a54a8; color: #fff; font-weight: 800; padding: 9px 18px; font-size: 15px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="status"></div>
+<div id="msg"></div>
+<div id="watch" class="hidden">👀 Watching — you'll play next round <button id="watchPick">Choose Ball</button></div>
+<button id="itemBtn" class="hidden"></button>
+<button id="dashBtn" class="hidden">DASH</button>
+<div id="joyBase" class="hidden"><div id="joyKnob"></div></div>
+
+<div id="lobby">
+  <div class="card">
+    <h1>BALL SUMO</h1>
+    <div class="row" id="joinRow"><input id="name" maxlength="14" placeholder="Your name" autocomplete="off"><button id="play">PLAY</button></div>
+    <h2>CHOOSE YOUR BALL</h2>
+    <div id="grid"></div>
+    <h2>YOUR TEAM <small style="font-weight:600;color:#a9a3d8">(used in Team Battle)</small></h2>
+    <div class="row teams"><button id="tRed" class="team red">🔴 Red Team</button><button id="tBlue" class="team blue">🔵 Blue Team</button></div>
+    <div class="row bots"><span>🤖 Bots</span><button id="minus">−</button><b id="botN">3</b><button id="plus">+</button></div>
+    <h2>WAITING ROOM</h2>
+    <div id="plist"></div>
+    <div id="lobbyStatus"></div>
+    <div class="hint">Push everyone out of the red ring! · Move: joystick / WASD · Dash: DASH / Space · Item: ITEM / E</div>
+    <button id="closeLobby" class="hidden">Watch the game</button>
+  </div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+// =====================================================================
+//  BALL SUMO — หน้าเว็บเกม (วาดด้วย Canvas, รองรับมือถือและคีย์บอร์ด)
+//  ข้อความในเกมเป็นภาษาอังกฤษ / คอมเมนต์เป็นภาษาไทย
+// =====================================================================
+const socket = io();
+const $ = id => document.getElementById(id);
+const cv = $('c'), ctx = cv.getContext('2d');
+
+// ข้อมูลบอล (ชื่อ คำอธิบาย สี)
+const BALL_INFO = [
+  { id: 'Fire',      name: 'Fire Ball',      desc: 'More power' },
+  { id: 'Ice',       name: 'Ice Ball',       desc: 'Slows nearby opponents' },
+  { id: 'Lightning', name: 'Lightning Ball', desc: 'Extra fast' },
+  { id: 'Slime',     name: 'Slime Ball',     desc: 'Grips the arena tightly' },
+  { id: 'Robot',     name: 'Robot Ball',     desc: 'Makes the arena smaller' },
+  { id: 'Galaxy',    name: 'Galaxy Ball',    desc: 'Makes the arena bigger' },
+  { id: 'Dice',      name: 'Dice Ball',      desc: 'Copies a random ball every match' },
+  { id: 'Whirl',     name: 'Whirl Ball',     desc: 'Pulls everyone to the center' },
+];
+const COLORS = { Fire: '#ff5f28', Ice: '#4fa0ff', Lightning: '#ffe128', Slime: '#46aa3c', Robot: '#d5d8de', Galaxy: '#6e32b4', Dice: '#f5f5f5', Whirl: '#8cc832' };
+const ITEM_LABEL = { Energy: '🥤\nEnergy', Spike: '🌵\nSpike', Invisible: '👻\nInvisible', Shield: '🛡️\nShield', Lightning: '⚡\nLightning', Mega: '🥊\nMega', Star: '⭐\nStar', Magnet: '🧲\nMagnet', Freeze: '❄️\nFreeze' };
+const FX_ICON = { Energy: '🥤', Spike: '🌵', Invisible: '👻', Shield: '🛡️', Small: '🔻', Mega: '🥊', Star: '⭐', Magnet: '🧲', Frozen: '❄️' };
+const TILE = 6;
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, k) => a + (b - a) * k;
+function lerpAngle(a, b, k) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * k; }
+function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+
+// ---------------- สถานะฝั่งหน้าเว็บ ----------------
+let lobbyData = { players: [], bots: 3 };
+let round = null, meta = new Map(), myBallId = null, tiles = [];
+let joined = false, myItem = null, lobbyOpen = false, dismissed = false;
+let snaps = [], lastS = null, deco = null;
+let selBall = load('bs_ball') || 'Fire';
+let selTeam = load('bs_team') || (Math.random() < 0.5 ? 'Red' : 'Blue');
+const TEAM_COLOR = { Red: '#ff3b3b', Blue: '#3b8bff' };
+let particles = [];
+let W = 0, H = 0, DPR = 1;
+const cam = { x: 0, y: 0, sc: 0 };
+
+// ================= วาดบอล =================
+function drawBall(g, x, y, r, type, o) {
+  o = o || {};
+  const t = o.time || 0, face = (o.face === undefined) ? Math.PI / 2 : o.face;
+  const lx = Math.cos(face) * r * 0.09, ly = Math.sin(face) * r * 0.09; // ทิศที่ตามอง
+  g.save();
+  g.globalAlpha = o.alpha === undefined ? 1 : o.alpha;
+  g.translate(x, y);
+
+  // เงา
+  g.fillStyle = 'rgba(0,0,0,.25)';
+  g.beginPath(); g.ellipse(0, r * 0.9, r * 0.85, r * 0.28, 0, 0, Math.PI * 2); g.fill();
+
+  // ของตกแต่งด้านหลัง
+  if (type === 'Fire') {
+    for (let i = 0; i < 5; i++) {
+      const a = -Math.PI / 2 + (i - 2) * 0.4;
+      const fl = r * (0.5 + 0.22 * Math.sin(t * 12 + i * 1.7));
+      const bx = Math.cos(a) * r * 0.75, by = Math.sin(a) * r * 0.75;
+      g.fillStyle = i % 2 ? '#ffd23c' : '#ff8a1e';
+      g.beginPath();
+      g.moveTo(bx + Math.cos(a + 1.5) * r * 0.28, by + Math.sin(a + 1.5) * r * 0.28);
+      g.lineTo(Math.cos(a) * (r * 0.8 + fl), Math.sin(a) * (r * 0.8 + fl));
+      g.lineTo(bx + Math.cos(a - 1.5) * r * 0.28, by + Math.sin(a - 1.5) * r * 0.28);
+      g.fill();
+    }
+  } else if (type === 'Lightning') {
+    g.fillStyle = '#ffe128'; g.strokeStyle = '#b89a00'; g.lineWidth = Math.max(1, r * 0.06);
+    g.beginPath();
+    g.moveTo(-r * 0.2, -r * 0.85); g.lineTo(-r * 0.45, -r * 1.35); g.lineTo(-r * 0.1, -r * 1.25);
+    g.lineTo(-r * 0.25, -r * 1.7); g.lineTo(r * 0.15, -r * 1.15); g.lineTo(-r * 0.18, -r * 1.2); g.lineTo(r * 0.05, -r * 0.85);
+    g.closePath(); g.fill(); g.stroke();
+  } else if (type === 'Robot') {
+    g.fillStyle = '#9aa0a8';
+    g.fillRect(-r * 1.12, -r * 0.35, r * 0.3, r * 0.7);
+    g.fillRect(r * 0.82, -r * 0.35, r * 0.3, r * 0.7);
+  }
+
+  // ตัวบอล
+  if (type === 'Dice') {
+    g.fillStyle = '#f7f7f7'; g.strokeStyle = '#8a8a8a'; g.lineWidth = Math.max(1, r * 0.07);
+    roundRect(g, -r * 0.88, -r * 0.88, r * 1.76, r * 1.76, r * 0.32); g.fill(); g.stroke();
+    if (o.etype && o.etype !== 'Dice') { g.strokeStyle = COLORS[o.etype]; g.lineWidth = Math.max(2, r * 0.14); roundRect(g, -r * 0.96, -r * 0.96, r * 1.92, r * 1.92, r * 0.36); g.stroke(); }
+  } else {
+    const base = COLORS[type] || '#ccc';
+    let grad;
+    if (type === 'Fire') {
+      grad = g.createLinearGradient(0, -r, 0, r); grad.addColorStop(0, '#ffa531'); grad.addColorStop(1, '#e8282a');
+    } else {
+      grad = g.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r);
+      grad.addColorStop(0, shade(base, 45)); grad.addColorStop(1, shade(base, -25));
+    }
+    g.fillStyle = grad;
+    g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = Math.max(1, r * 0.06); g.stroke();
+  }
+
+  // ลวดลายบนตัว
+  g.lineCap = 'round';
+  if (type === 'Ice') {
+    g.strokeStyle = 'rgba(20,50,110,.55)'; g.lineWidth = Math.max(1, r * 0.05);
+    g.beginPath();
+    g.moveTo(-r * 0.9, -r * 0.2); g.lineTo(-r * 0.3, -r * 0.75); g.lineTo(r * 0.5, -r * 0.7); g.lineTo(r * 0.92, -r * 0.1);
+    g.moveTo(-r * 0.3, -r * 0.75); g.lineTo(-r * 0.15, -r * 0.35); g.moveTo(r * 0.5, -r * 0.7); g.lineTo(r * 0.35, -r * 0.35);
+    g.moveTo(-r * 0.85, r * 0.4); g.lineTo(-r * 0.4, r * 0.8); g.moveTo(r * 0.85, r * 0.4); g.lineTo(r * 0.4, r * 0.8);
+    g.stroke();
+  } else if (type === 'Galaxy') {
+    g.fillStyle = '#ffe650';
+    [[-.55, -.5], [.5, -.55], [-.7, .25], [.65, .3], [-.2, .7], [.25, .72], [.05, -.85]].forEach(([a, b], i) => star(g, a * r, b * r, r * (0.1 + 0.03 * Math.sin(t * 4 + i)), 5));
+  } else if (type === 'Slime') {
+    g.fillStyle = shade(COLORS.Slime, -20);
+    for (let i = 0; i < 3; i++) { g.beginPath(); g.ellipse((i - 1) * r * 0.45, r * (0.92 + 0.08 * Math.sin(t * 3 + i)), r * 0.13, r * 0.22, 0, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.ellipse(-r * 0.4, -r * 0.5, r * 0.22, r * 0.12, -0.6, 0, Math.PI * 2); g.fill();
+  } else if (type === 'Whirl') {
+    g.strokeStyle = 'rgba(40,90,10,.75)'; g.lineWidth = Math.max(1.5, r * 0.09);
+    g.beginPath();
+    for (let a = 0; a < Math.PI * 7; a += 0.2) { const rr = r * 0.9 * a / (Math.PI * 7); const aa = a + t * 3; const px = Math.cos(aa) * rr, py = Math.sin(aa) * rr; if (a === 0) g.moveTo(px, py); else g.lineTo(px, py); }
+    g.stroke();
+  } else if (type === 'Dice') {
+    g.fillStyle = '#555';
+    [[-.45, -.45], [.45, -.45], [-.45, 0], [.45, 0], [-.45, .45], [.45, .45]].forEach(([a, b]) => { g.beginPath(); g.arc(a * r, b * r, r * 0.12, 0, Math.PI * 2); g.fill(); });
+  }
+
+  // หน้าตา
+  if (type === 'Robot') {
+    g.fillStyle = '#3a3f48'; roundRect(g, -r * 0.62, -r * 0.42, r * 1.24, r * 0.62, r * 0.28); g.fill();
+    g.strokeStyle = '#fff'; g.lineWidth = Math.max(1.5, r * 0.09);
+    [-0.27, 0.27].forEach(ex => { g.beginPath(); g.ellipse(ex * r + lx, -r * 0.11 + ly, r * 0.1, r * 0.15, 0, 0, Math.PI * 2); g.stroke(); });
+    g.strokeStyle = '#7c828c'; g.lineWidth = Math.max(1, r * 0.06);
+    g.beginPath(); g.moveTo(-r * 0.35, r * 0.55); g.lineTo(-r * 0.15, r * 0.4); g.lineTo(r * 0.15, r * 0.4); g.lineTo(r * 0.35, r * 0.55); g.stroke();
+  } else if (type !== 'Dice' && type !== 'Whirl') {
+    const ey = -r * 0.15, ex = r * 0.32, er = r * 0.2;
+    [-1, 1].forEach(s => {
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(s * ex, ey, er, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = Math.max(1, r * 0.04); g.stroke();
+      g.fillStyle = '#111'; g.beginPath(); g.arc(s * ex + lx, ey + ly, er * 0.5, 0, Math.PI * 2); g.fill();
+    });
+    g.strokeStyle = '#111'; g.lineWidth = Math.max(1.5, r * 0.08);
+    if (type === 'Fire' || type === 'Lightning') { // คิ้วโกรธ
+      [-1, 1].forEach(s => { g.beginPath(); g.moveTo(s * r * 0.55, ey - er * 1.5); g.lineTo(s * r * 0.15, ey - er * 0.9); g.stroke(); });
+    }
+    g.beginPath();
+    if (type === 'Lightning') g.arc(0, r * 0.62, r * 0.25, Math.PI * 1.15, Math.PI * 1.85);      // ปากบึ้ง
+    else if (type === 'Ice') { g.fillStyle = '#fff'; roundRect(g, -r * 0.25, r * 0.22, r * 0.5, r * 0.24, r * 0.06); g.fill(); g.stroke(); g.beginPath(); g.moveTo(-r * 0.25, r * 0.34); g.lineTo(r * 0.25, r * 0.34); }
+    else g.arc(0, r * 0.15, r * 0.35, Math.PI * 0.2, Math.PI * 0.8);                           // ยิ้ม
+    g.stroke();
+  }
+  g.restore();
+}
+
+function roundRect(g, x, y, w, h, r) {
+  g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+function star(g, x, y, r, n) {
+  g.beginPath();
+  for (let i = 0; i < n * 2; i++) { const a = -Math.PI / 2 + i * Math.PI / n, rr = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  g.closePath(); g.fill();
+}
+function shade(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = clamp((n >> 16) + amt, 0, 255), gg = clamp(((n >> 8) & 255) + amt, 0, 255), b = clamp((n & 255) + amt, 0, 255);
+  return 'rgb(' + r + ',' + gg + ',' + b + ')';
+}
+
+// ================= หน้าห้องรอ =================
+function buildGrid() {
+  const grid = $('grid');
+  grid.innerHTML = '';
+  BALL_INFO.forEach(info => {
+    const d = document.createElement('div');
+    d.className = 'ball' + (info.id === selBall ? ' sel' : '');
+    const c = document.createElement('canvas');
+    c.width = 116; c.height = 116;
+    const g = c.getContext('2d');
+    drawBall(g, 58, 62, 34, info.id, { time: 0 });
+    const b = document.createElement('b'); b.textContent = info.name;
+    const s = document.createElement('span'); s.textContent = info.desc;
+    d.append(c, b, s);
+    d.addEventListener('click', () => {
+      selBall = info.id; store('bs_ball', selBall);
+      socket.emit('ball', selBall);
+      buildGrid();
+    });
+    grid.appendChild(d);
+  });
+}
+buildGrid();
+function refreshTeam() { $('tRed').classList.toggle('sel', selTeam === 'Red'); $('tBlue').classList.toggle('sel', selTeam === 'Blue'); }
+['Red', 'Blue'].forEach(tm => $('t' + tm).addEventListener('click', () => { selTeam = tm; store('bs_team', tm); socket.emit('team', tm); refreshTeam(); }));
+refreshTeam();
+$('name').value = load('bs_name') || '';
+
+$('play').addEventListener('click', () => {
+  const name = $('name').value.trim() || 'Player' + Math.floor(Math.random() * 900 + 100);
+  $('name').value = name; store('bs_name', name);
+  joined = true;
+  socket.emit('join', { name, ball: selBall, team: selTeam });
+  $('joinRow').classList.add('hidden');
+  updateUI();
+});
+$('minus').addEventListener('click', () => socket.emit('bots', lobbyData.bots - 1));
+$('plus').addEventListener('click', () => socket.emit('bots', lobbyData.bots + 1));
+$('closeLobby').addEventListener('click', () => { lobbyOpen = false; dismissed = true; updateUI(); });
+$('watchPick').addEventListener('click', () => { lobbyOpen = true; updateUI(); });
+
+socket.on('connect', () => { if (joined) socket.emit('join', { name: $('name').value, ball: selBall, team: selTeam }); });
+
+socket.on('lobby', d => {
+  lobbyData = d;
+  $('botN').textContent = d.bots;
+  const pl = $('plist');
+  pl.innerHTML = '';
+  if (!d.players.length) { const e = document.createElement('div'); e.className = 'chip'; e.textContent = 'No one yet — press PLAY!'; pl.appendChild(e); }
+  d.players.forEach(p => {
+    const c = document.createElement('div'); c.className = 'chip'; c.style.border = '2px solid ' + (TEAM_COLOR[p.team] || 'transparent');
+    const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = COLORS[p.ball] || '#ccc';
+    const n = document.createElement('span'); n.textContent = p.name + (p.wins ? '  🏆' + p.wins : '');
+    c.append(dot, n); pl.appendChild(c);
+  });
+});
+
+socket.on('round', r => {
+  round = r; meta = new Map(); myBallId = null; snaps = []; tiles = []; lobbyOpen = false;
+  if (r) {
+    r.balls.forEach(b => { meta.set(b.id, b); if (b.owner === socket.id) myBallId = b.id; });
+    tiles = (r.tiles || []).map(k => { const [i, j] = k.split(',').map(Number); return { k, i, j }; });
+    deco = makeDeco(r.seed, r.platR);
+  }
+  updateUI();
+});
+
+let msgTimer = null;
+socket.on('msg', m => {
+  const el = $('msg');
+  el.textContent = m.text; el.style.opacity = 1;
+  clearTimeout(msgTimer);
+  msgTimer = setTimeout(() => { el.style.opacity = 0; }, (m.dur || 2) * 1000);
+});
+
+socket.on('myitem', it => { myItem = it; $('itemBtn').textContent = it ? (ITEM_LABEL[it] || it) : ''; updateUI(); });
+
+socket.on('s', s => {
+  // ตรวจจับคนตกรอบ / ระเบิด เพื่อทำเอฟเฟกต์
+  if (lastS && lastS.b && s.b) {
+    const prev = new Map(lastS.b.map(b => [b[0], b]));
+    s.b.forEach(b => { const p = prev.get(b[0]); if (p && p[4] && !b[4]) burst(p[1], p[2], COLORS[(meta.get(b[0]) || {}).etype] || '#fff', 26); });
+  }
+  if (lastS && lastS.bo && s.bo) {
+    lastS.bo.forEach(bm => { if (bm[2] < 0.2 && !s.bo.some(n => n[0] === bm[0] && n[1] === bm[1])) burst(bm[0], bm[1], '#ff9a2e', 40, true); });
+  }
+  $('status').textContent = s.st || '';
+  if (!round) $('lobbyStatus').textContent = s.st || '';
+  lastS = s;
+  snaps.push({ t: performance.now(), s });
+  if (snaps.length > 6) snaps.shift();
+  updateUI();
+});
+
+function myState() {
+  if (!lastS || !lastS.b || !myBallId) return null;
+  return lastS.b.find(b => b[0] === myBallId) || null;
+}
+
+// แสดง/ซ่อนหน้าจอต่างๆ
+function updateUI() {
+  const me = myState();
+  const playing = !!(round && me && me[4]);
+  const watching = !!(round && !playing && (joined || dismissed));
+  $('lobby').classList.toggle('hidden', !(!round || lobbyOpen || (!joined && !dismissed)));
+  $('closeLobby').classList.toggle('hidden', !round);
+  $('watch').classList.toggle('hidden', !(watching && !lobbyOpen));
+  $('dashBtn').classList.toggle('hidden', !playing);
+  $('itemBtn').classList.toggle('hidden', !(playing && myItem));
+  if (!playing) { joy.active = false; $('joyBase').classList.add('hidden'); }
+  if (me) {
+    const cd = me[7];
+    $('dashBtn').textContent = cd > 0 ? cd.toFixed(1) : 'DASH';
+    $('dashBtn').classList.toggle('cool', cd > 0);
+  }
+}
+
+// ================= การบังคับ =================
+const keys = new Set();
+const joy = { active: false, id: null, bx: 0, by: 0, x: 0, y: 0 };
+addEventListener('keydown', e => {
+  if (document.activeElement === $('name')) return;
+  const k = e.key.toLowerCase();
+  if (k === ' ' || k === 'q') { e.preventDefault(); socket.emit('dash'); }
+  else if (k === 'e') socket.emit('item');
+  else keys.add(k);
+});
+addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+addEventListener('blur', () => keys.clear());
+
+function keyVec() {
+  let x = 0, y = 0;
+  if (keys.has('a') || keys.has('arrowleft')) x -= 1;
+  if (keys.has('d') || keys.has('arrowright')) x += 1;
+  if (keys.has('w') || keys.has('arrowup')) y -= 1;
+  if (keys.has('s') || keys.has('arrowdown')) y += 1;
+  const m = Math.hypot(x, y);
+  return m ? { x: x / m, y: y / m } : { x: 0, y: 0 };
+}
+
+// จอยสติ๊กลอย: แตะตรงไหนของจอ (ยกเว้นปุ่ม) ก็เป็นจุดเริ่มจอย
+cv.addEventListener('touchstart', e => {
+  e.preventDefault();
+  if (joy.active) return;
+  const tch = e.changedTouches[0];
+  joy.active = true; joy.id = tch.identifier; joy.bx = tch.clientX; joy.by = tch.clientY; joy.x = joy.y = 0;
+  const jb = $('joyBase'); jb.style.left = joy.bx + 'px'; jb.style.top = joy.by + 'px'; jb.classList.remove('hidden');
+  $('joyKnob').style.transform = 'translate(0px,0px)';
+}, { passive: false });
+cv.addEventListener('touchmove', e => {
+  e.preventDefault();
+  for (const tch of e.changedTouches) {
+    if (tch.identifier !== joy.id) continue;
+    let dx = tch.clientX - joy.bx, dy = tch.clientY - joy.by;
+    const m = Math.hypot(dx, dy), max = 55;
+    if (m > max) { dx *= max / m; dy *= max / m; }
+    joy.x = dx / max; joy.y = dy / max;
+    $('joyKnob').style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+  }
+}, { passive: false });
+function joyEnd(e) {
+  for (const tch of e.changedTouches) if (tch.identifier === joy.id) { joy.active = false; joy.x = joy.y = 0; $('joyBase').classList.add('hidden'); }
+}
+cv.addEventListener('touchend', joyEnd);
+cv.addEventListener('touchcancel', joyEnd);
+
+function press(el, fn) {
+  el.addEventListener('touchstart', e => { e.preventDefault(); fn(); }, { passive: false });
+  el.addEventListener('mousedown', e => { e.preventDefault(); fn(); });
+}
+press($('dashBtn'), () => socket.emit('dash'));
+press($('itemBtn'), () => socket.emit('item'));
+
+// ส่งทิศทางให้เซิร์ฟเวอร์ 20 ครั้ง/วินาที
+let lastSent = '', lastSentAt = 0;
+setInterval(() => {
+  const v = joy.active ? { x: joy.x, y: joy.y } : keyVec();
+  const key = v.x.toFixed(2) + ',' + v.y.toFixed(2);
+  const t = performance.now();
+  if (key !== lastSent || t - lastSentAt > 300) { socket.emit('in', v); lastSent = key; lastSentAt = t; }
+}, 50);
+
+// ================= ฉาก / เอฟเฟกต์ =================
+function makeDeco(seed, platR) {
+  const R = rng(seed), d = { bg: [], plat: [] };
+  for (let i = 0; i < 90; i++) d.bg.push({ x: (R() - 0.5) * platR * 5, y: (R() - 0.5) * platR * 5, s: R(), c: Math.floor(R() * 5) });
+  for (let i = 0; i < 14; i++) { const a = R() * Math.PI * 2, rr = Math.sqrt(R()) * platR * 0.9; d.plat.push({ x: Math.cos(a) * rr, y: Math.sin(a) * rr, a: R() * Math.PI * 2, s: R() }); }
+  return d;
+}
+
+function burst(x, y, color, n, big) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, sp = (big ? 18 : 12) * (0.4 + Math.random());
+    particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.7 + Math.random() * 0.4, max: 1.1, color, s: 0.5 + Math.random() * (big ? 1.4 : 0.9) });
+  }
+}
+
+// คำนวณตำแหน่งแบบลื่นๆ ระหว่างสองสถานะ
+function viewState() {
+  if (!snaps.length) return null;
+  const n = performance.now() - 90;
+  let A = snaps[0], B = snaps[snaps.length - 1];
+  if (n <= snaps[0].t) B = A;
+  else for (let i = 0; i < snaps.length - 1; i++) if (snaps[i].t <= n && n <= snaps[i + 1].t) { A = snaps[i]; B = snaps[i + 1]; break; }
+  if (n > B.t) A = B;
+  const k = B.t === A.t ? 1 : clamp((n - A.t) / (B.t - A.t), 0, 1);
+  const am = new Map((A.s.b || []).map(b => [b[0], b]));
+  const balls = (B.s.b || []).map(b => {
+    const a = am.get(b[0]) || b;
+    return { id: b[0], x: lerp(a[1], b[1], k), y: lerp(a[2], b[2], k), r: lerp(a[3], b[3], k), alive: b[4], face: lerpAngle(a[5], b[5], k), fx: b[6] || {}, hit: b[8], jugg: b[9] };
+  });
+  const sa = B.s.sa === undefined ? null : lerpAngle(A.s.sa === undefined ? B.s.sa : A.s.sa, B.s.sa, k);
+  return { s: B.s, balls, sa, ring: lerp(A.s.ring || B.s.ring || 40, B.s.ring || 40, k) };
+}
+
+const THEME = {
+  Ocean: { bg: '#1f6fc4', plat: '#f0d796', edge: '#cfae66' },
+  Ice:   { bg: '#123150', plat: '#d6f1ff', edge: '#9fd3f0' },
+  Candy: { bg: '#ffd6ea', plat: '#ff8cc6', edge: '#ff5fa8' },
+  Space: { bg: '#060616', plat: '#2b2b4a', edge: '#9b5cff' },
+  Sky:   { bg: '#8fd3ff', plat: '#ffffff', edge: '#cfe3f0' },
+  Glass: { bg: '#0f1c29', plat: '#b4f0ff', edge: '#7fd0ea' },
+};
+
+function drawScene(time) {
+  const v = viewState();
+  const th = THEME[round.arena];
+  ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W, H);
+  if (!v) return;
+  const platR = round.platR;
+  // กล้อง: ตอนเล่นจะซูมเข้าและตามบอลของเรา / ตอนดูจะเห็นทั้งสนาม
+  const fit = Math.min(W, H) / 2 / (platR + 5) * 0.96;
+  const myB = v.balls.find(b => b.id === myBallId && b.alive);
+  const targetSc = myB ? Math.max(fit, Math.min(W, H) / 64) : fit;
+  const tx = myB ? myB.x : 0, ty = myB ? myB.y : 0;
+  cam.sc = cam.sc ? lerp(cam.sc, targetSc, 0.08) : targetSc;
+  cam.x = lerp(cam.x, tx, 0.12); cam.y = lerp(cam.y, ty, 0.12);
+  const sc = cam.sc;
+  const cx = W / 2 - cam.x * sc, cy = H / 2 + 12 - cam.y * sc;
+  const X = x => cx + x * sc, Y = y => cy + y * sc;
+
+  // พื้นหลัง
+  const cols = ['#ff5f8f', '#5fd0ff', '#ffe14f', '#8cff7a', '#c38bff'];
+  deco.bg.forEach((p, i) => {
+    const sx = X(p.x), sy = Y(p.y);
+    if (round.arena === 'Ocean') { ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx + Math.sin(time + i) * 6, sy, 10 + p.s * 10, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
+    else if (round.arena === 'Ice') { ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.arc(sx, ((sy + time * 30 * (0.5 + p.s)) % H + H) % H, 1.5 + p.s * 2, 0, 7); ctx.fill(); }
+    else if (round.arena === 'Candy') { ctx.save(); ctx.translate(sx, sy); ctx.rotate(p.s * 6); ctx.fillStyle = cols[p.c]; roundRect(ctx, -6, -2, 12, 4, 2); ctx.fill(); ctx.restore(); }
+    else if (round.arena === 'Space') { ctx.fillStyle = 'rgba(255,255,255,' + (0.4 + 0.6 * Math.abs(Math.sin(time * 2 + i))) + ')'; ctx.fillRect(sx, sy, 2 + p.s * 2, 2 + p.s * 2); }
+    else if (round.arena === 'Sky' && i < 18) { ctx.fillStyle = 'rgba(255,255,255,.8)'; const cx2 = ((sx + time * 12 * (0.3 + p.s)) % (W + 200) + W + 200) % (W + 200) - 100; [[0, 0, 26], [22, 4, 20], [-22, 5, 18]].forEach(([a, b, r]) => { ctx.beginPath(); ctx.arc(cx2 + a, sy + b, r * (0.6 + p.s * 0.6), 0, 7); ctx.fill(); }); }
+  });
+  if (round.arena === 'Space') { ctx.fillStyle = '#e07a3c'; ctx.beginPath(); ctx.arc(W * 0.88, H * 0.18, Math.min(W, H) * 0.09, 0, 7); ctx.fill(); }
+
+  // พื้นสนาม
+  if (round.arena === 'Glass') {
+    const broken = new Set(v.s.tb || []), cracking = new Set(v.s.tc || []);
+    const ts = TILE * sc * 0.95;
+    tiles.forEach(tl => {
+      if (broken.has(tl.k)) return;
+      const sx = X(tl.i * TILE) - ts / 2, sy = Y(tl.j * TILE) - ts / 2;
+      const cr = cracking.has(tl.k);
+      ctx.fillStyle = cr ? 'rgba(255,120,120,.6)' : 'rgba(180,240,255,.42)';
+      ctx.fillRect(sx, sy, ts, ts);
+      ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1; ctx.strokeRect(sx, sy, ts, ts);
+      if (cr) { ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + ts * 0.6, sy + ts * 0.4); ctx.lineTo(sx + ts, sy + ts); ctx.moveTo(sx + ts * 0.6, sy + ts * 0.4); ctx.lineTo(sx + ts * 0.2, sy + ts); ctx.stroke(); }
+    });
+  } else {
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.arc(cx + 6, cy + 10, platR * sc, 0, 7); ctx.fill();
+    ctx.fillStyle = th.edge; ctx.beginPath(); ctx.arc(cx, cy, platR * sc, 0, 7); ctx.fill();
+    ctx.fillStyle = th.plat; ctx.beginPath(); ctx.arc(cx, cy, (platR - 1.2) * sc, 0, 7); ctx.fill();
+    if (round.arena === 'Candy') {
+      for (let i = 5; i >= 1; i--) { ctx.fillStyle = i % 2 ? '#ff8cc6' : '#fff0f7'; ctx.beginPath(); ctx.arc(cx, cy, (platR - 1.2) * sc * i / 5.5, 0, 7); ctx.fill(); }
+    } else if (round.arena === 'Ice') {
+      ctx.strokeStyle = '#9fd3f0'; ctx.lineWidth = 2;
+      deco.plat.forEach(p => { ctx.beginPath(); ctx.moveTo(X(p.x), Y(p.y)); ctx.lineTo(X(p.x) + Math.cos(p.a) * 30 * p.s, Y(p.y) + Math.sin(p.a) * 30 * p.s); ctx.lineTo(X(p.x) + Math.cos(p.a + 0.6) * 45 * p.s, Y(p.y) + Math.sin(p.a + 0.6) * 45 * p.s); ctx.stroke(); });
+    } else if (round.arena === 'Ocean') {
+      ctx.fillStyle = 'rgba(190,150,80,.35)'; deco.plat.forEach(p => { ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), 2 + p.s * 3, 0, 7); ctx.fill(); });
+      ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, platR * sc + 4 + Math.sin(time * 2) * 2, 0, 7); ctx.stroke();
+    } else if (round.arena === 'Space') {
+      ctx.strokeStyle = '#9b5cff'; ctx.lineWidth = 3; ctx.shadowColor = '#9b5cff'; ctx.shadowBlur = 16; ctx.beginPath(); ctx.arc(cx, cy, platR * sc, 0, 7); ctx.stroke(); ctx.shadowBlur = 0;
+    } else if (round.arena === 'Sky') {
+      ctx.fillStyle = '#fff'; for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * platR * sc, cy + Math.sin(a) * platR * sc, 0.12 * platR * sc, 0, 7); ctx.fill(); }
+    }
+  }
+
+  // สนามหมุน: วาดซี่ล้อกับลูกศรที่หมุนตามสนาม
+  if (v.sa !== null) {
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(v.sa);
+    ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = Math.max(3, 0.6 * sc);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 3 * sc, Math.sin(a) * 3 * sc); ctx.lineTo(Math.cos(a) * (platR - 1.5) * sc, Math.sin(a) * (platR - 1.5) * sc); ctx.stroke(); }
+    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * Math.PI * 2, rr = (platR - 3) * sc; ctx.save(); ctx.translate(Math.cos(a) * rr, Math.sin(a) * rr); ctx.rotate(a + Math.PI / 2); ctx.beginPath(); ctx.moveTo(sc * 1.4, 0); ctx.lineTo(-sc * 0.8, -sc * 1.0); ctx.lineTo(-sc * 0.8, sc * 1.0); ctx.closePath(); ctx.fill(); ctx.restore(); }
+    ctx.restore();
+  }
+
+  // Whirl ทำงาน: วาดก้นหอยกลางสนาม
+  if (v.balls.some(b => b.alive && b.fx.Whirl)) {
+    ctx.strokeStyle = 'rgba(120,200,40,.55)'; ctx.lineWidth = 4;
+    for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.arc(cx, cy, (6 + k * 7) * sc * (1 - ((time * 0.8 + k / 3) % 1) * 0.5), time * 4 + k, time * 4 + k + 4); ctx.stroke(); }
+  }
+
+  // เส้นแดง
+  ctx.strokeStyle = '#ff2626'; ctx.lineWidth = Math.max(3, 0.8 * sc); ctx.shadowColor = '#ff0000'; ctx.shadowBlur = 12;
+  ctx.beginPath(); ctx.arc(cx, cy, v.ring * sc, 0, 7); ctx.stroke(); ctx.shadowBlur = 0;
+
+  // กล่องไอเท็ม
+  (v.s.it || []).forEach(it => {
+    const sx = X(it[1]), sy = Y(it[2]) + Math.sin(time * 3 + it[0]) * 3, s = 2.6 * sc;
+    ctx.save(); ctx.translate(sx, sy); ctx.rotate(Math.sin(time * 2 + it[0]) * 0.3);
+    ctx.fillStyle = 'hsl(' + ((time * 120 + it[0] * 60) % 360) + ',90%,58%)';
+    roundRect(ctx, -s / 2, -s / 2, s, s, s * 0.2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = '900 ' + Math.round(s * 0.7) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', 0, s * 0.04);
+    ctx.restore();
+  });
+
+  // เงาระเบิด + ลูกระเบิดที่กำลังตก
+  (v.s.bo || []).forEach(bm => {
+    const left = clamp(bm[2], 0, 1.6), k = 1 - left / 1.6;
+    const sx = X(bm[0]), sy = Y(bm[1]);
+    ctx.fillStyle = 'rgba(0,0,0,' + (0.2 + 0.35 * k) + ')'; ctx.beginPath(); ctx.arc(sx, sy, 6 * sc * (0.4 + 0.6 * k), 0, 7); ctx.fill();
+    const by = sy - left * left * 120;
+    ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(sx, by, 1.4 * sc, 0, 7); ctx.fill();
+    ctx.fillStyle = (Math.floor(time * 12) % 2) ? '#ffdd33' : '#ff5522'; ctx.beginPath(); ctx.arc(sx + 0.9 * sc, by - 1.3 * sc, 0.45 * sc, 0, 7); ctx.fill();
+  });
+
+  // บอล (วาดตัวที่อยู่ด้านบนก่อน)
+  const list = v.balls.filter(b => b.alive).sort((a, b) => a.y - b.y);
+  list.forEach(b => drawBallFull(b, X(b.x), Y(b.y), b.r * sc, sc, time));
+
+  // อนุภาค
+  particles.forEach(p => {
+    ctx.globalAlpha = clamp(p.life / p.max, 0, 1);
+    ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), p.s * sc * 0.5, 0, 7); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+}
+
+function drawBallFull(b, sx, sy, r, sc, time) {
+  const m = meta.get(b.id) || { btype: 'Fire', etype: 'Fire', name: '?' };
+  const fx = b.fx, mine = b.id === myBallId;
+  const alpha = fx.Invisible ? (mine ? 0.4 : 0.1) : 1;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  if (m.team) { ctx.fillStyle = TEAM_COLOR[m.team] + '55'; ctx.strokeStyle = TEAM_COLOR[m.team]; ctx.lineWidth = Math.max(2, r * 0.18); ctx.beginPath(); ctx.arc(sx, sy, r * 1.22, 0, 7); ctx.fill(); ctx.stroke(); }
+  if (fx.Magnet) { ctx.strokeStyle = 'rgba(200,80,255,.6)'; ctx.setLineDash([8, 8]); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sx, sy, 16 * sc, time * 2, time * 2 + 7); ctx.stroke(); ctx.setLineDash([]); }
+  if (fx.Energy) { ctx.strokeStyle = 'rgba(120,255,120,.7)'; ctx.lineWidth = 3; for (let i = -1; i <= 1; i++) { const a = b.face + Math.PI, px = sx + Math.cos(b.face + Math.PI / 2) * i * r * 0.5; const py = sy + Math.sin(b.face + Math.PI / 2) * i * r * 0.5; ctx.beginPath(); ctx.moveTo(px + Math.cos(a) * r, py + Math.sin(a) * r); ctx.lineTo(px + Math.cos(a) * r * 2, py + Math.sin(a) * r * 2); ctx.stroke(); } }
+  if (fx.Star) { ctx.shadowColor = '#ffd700'; ctx.shadowBlur = 25; }
+  else if (fx.Mega) { ctx.shadowColor = '#ff6a00'; ctx.shadowBlur = 22; }
+  if (fx.Spike) { ctx.fillStyle = '#888'; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + time; ctx.beginPath(); ctx.moveTo(sx + Math.cos(a - 0.18) * r * 0.9, sy + Math.sin(a - 0.18) * r * 0.9); ctx.lineTo(sx + Math.cos(a) * r * 1.45, sy + Math.sin(a) * r * 1.45); ctx.lineTo(sx + Math.cos(a + 0.18) * r * 0.9, sy + Math.sin(a + 0.18) * r * 0.9); ctx.fill(); } }
+  ctx.restore();
+
+  ctx.save();
+  if (fx.Star) { ctx.shadowColor = '#ffd700'; ctx.shadowBlur = 25; }
+  drawBall(ctx, sx, sy, r, m.btype, { time, face: b.face, etype: m.etype, alpha });
+  ctx.restore();
+
+  ctx.save(); ctx.globalAlpha = alpha;
+  if (b.hit) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sx, sy, r * 1.05, 0, 7); ctx.stroke(); }
+  if (fx.Shield) { ctx.fillStyle = 'rgba(80,200,255,.18)'; ctx.strokeStyle = 'rgba(80,200,255,.9)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sx, sy, r * 1.35, 0, 7); ctx.fill(); ctx.stroke(); }
+  if (fx.Frozen) { ctx.fillStyle = 'rgba(190,240,255,.55)'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; roundRect(ctx, sx - r * 1.1, sy - r * 1.1, r * 2.2, r * 2.2, r * 0.3); ctx.fill(); ctx.stroke(); }
+  if (b.jugg) { ctx.fillStyle = '#ffd700'; ctx.strokeStyle = '#a07800'; ctx.lineWidth = 2; const cy2 = sy - r * 1.05; ctx.beginPath(); ctx.moveTo(sx - r * 0.5, cy2); ctx.lineTo(sx - r * 0.55, cy2 - r * 0.5); ctx.lineTo(sx - r * 0.25, cy2 - r * 0.25); ctx.lineTo(sx, cy2 - r * 0.6); ctx.lineTo(sx + r * 0.25, cy2 - r * 0.25); ctx.lineTo(sx + r * 0.55, cy2 - r * 0.5); ctx.lineTo(sx + r * 0.5, cy2); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+
+  // ชื่อ + ไอคอนเอฟเฟกต์
+  if (!fx.Invisible || mine) {
+    const fs = clamp(r * 0.55, 10, 16);
+    ctx.font = '800 ' + fs + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    const top = sy - r * (b.jugg ? 1.75 : 1.3) - 2;
+    const label = mine ? '▼ YOU' : m.name;
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.strokeText(label, sx, top);
+    ctx.fillStyle = mine ? '#ffe650' : (m.team ? (m.team === 'Red' ? '#ff9a9a' : '#9cc6ff') : '#fff'); ctx.fillText(label, sx, top);
+    const icons = Object.keys(fx).filter(k => FX_ICON[k]).map(k => FX_ICON[k] + fx[k]).join(' ');
+    if (icons) { ctx.font = '700 ' + (fs - 1) + 'px sans-serif'; ctx.textBaseline = 'top'; ctx.strokeText(icons, sx, sy + r * 1.05); ctx.fillStyle = '#ffe9a0'; ctx.fillText(icons, sx, sy + r * 1.05); }
+  }
+  ctx.restore();
+}
+
+// พื้นหลังหน้าห้องรอ: บอลลอยไปมา
+const floaters = BALL_INFO.map((b, i) => ({ type: b.id, x: Math.random(), y: Math.random(), vx: (Math.random() - 0.5) * 0.06, vy: (Math.random() - 0.5) * 0.06, face: 0 }));
+function drawLobbyBg(time, dt) {
+  ctx.fillStyle = '#1d1b3a'; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(255,40,40,.35)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(W / 2, H / 2, Math.min(W, H) * 0.42, 0, 7); ctx.stroke();
+  floaters.forEach(f => {
+    f.x += f.vx * dt; f.y += f.vy * dt;
+    if (f.x < 0.05 || f.x > 0.95) f.vx *= -1;
+    if (f.y < 0.05 || f.y > 0.95) f.vy *= -1;
+    f.face = Math.atan2(f.vy, f.vx);
+    drawBall(ctx, f.x * W, f.y * H, Math.min(W, H) * 0.06, f.type, { time, face: f.face, alpha: 0.85 });
+  });
+}
+
+// ================= ลูปวาดภาพ =================
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+addEventListener('resize', resize);
+resize();
+
+let lastT = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  const time = now / 1000;
+  particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.94; p.vy *= 0.94; p.life -= dt; });
+  particles = particles.filter(p => p.life > 0);
+  if (round) drawScene(time); else drawLobbyBg(time, dt);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
